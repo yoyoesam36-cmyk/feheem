@@ -1,0 +1,863 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>فهيم — منصة التدريس الذكية</title>
+
+  <!-- Cairo Font -->
+  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@300;400;600;700;900&display=swap" rel="stylesheet">
+
+  <!-- Libraries -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+  <script src="https://unpkg.com/mammoth/mammoth.browser.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/markdown-it@13.0.2/dist/markdown-it.min.js"></script>
+
+  <style>
+    :root{
+      --bg:#0b0b10;
+      --panel:#0f1116;
+      --muted:#9aa0a6;
+      --accent-cyan:#00f2ff;
+      --accent-purple:#7000ff;
+      --glass: rgba(255,255,255,0.03);
+      --success:#2ecc71;
+      --danger:#ff6b6b;
+      --neon-glow: 0 6px 30px rgba(0,242,255,0.06), 0 2px 8px rgba(112,0,255,0.04);
+    }
+    html,body{
+      height:100%;
+      margin:0;
+      font-family:'Cairo',sans-serif;
+      background:linear-gradient(180deg,#050507 0%, #0b0b10 100%);
+      color:#e6eef8;
+      -webkit-font-smoothing:antialiased;
+      -moz-osx-font-smoothing:grayscale;
+    }
+    /* Layout */
+    .app{
+      display:flex;
+      flex-direction:column;
+      min-height:100vh;
+      gap:16px;
+      padding:18px;
+    }
+
+    /* Splash */
+    .splash{
+      position:fixed;
+      inset:0;
+      display:flex;
+      align-items:center;
+      justify-content:center;
+      background:linear-gradient(180deg, rgba(11,11,16,0.95), rgba(11,11,16,0.98));
+      z-index:9999;
+      transition:opacity .6s ease, transform .6s ease;
+    }
+    .splash.hidden{opacity:0;pointer-events:none;transform:translateY(-10px)}
+    .splash-card{
+      background:linear-gradient(90deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border-radius:14px;
+      padding:28px;
+      width:min(720px,92%);
+      text-align:center;
+      box-shadow:var(--neon-glow);
+      border:1px solid rgba(255,255,255,0.03);
+    }
+    .logo{
+      width:96px;height:96px;border-radius:18px;
+      display:inline-grid;place-items:center;
+      font-size:48px;font-weight:900;
+      background:linear-gradient(135deg,var(--accent-cyan),var(--accent-purple));
+      color:#021018;
+      box-shadow:0 8px 30px rgba(112,0,255,0.12);
+    }
+    .app-title{
+      font-size:34px;margin-top:12px;font-weight:900;
+      background:linear-gradient(90deg,var(--accent-cyan),var(--accent-purple));
+      -webkit-background-clip:text;color:transparent;
+    }
+    .progress{
+      margin-top:18px;height:10px;background:rgba(255,255,255,0.04);border-radius:999px;overflow:hidden;
+    }
+    .progress > i{display:block;height:100%;width:0;background:linear-gradient(90deg,var(--accent-cyan),var(--accent-purple));transition:width 1s cubic-bezier(.2,.9,.2,1)}
+
+    /* Selection screen */
+    .selection{
+      display:grid;
+      grid-template-columns:1fr 320px;
+      gap:18px;
+      align-items:start;
+    }
+    .card{
+      background:var(--panel);
+      border-radius:12px;padding:14px;border:1px solid rgba(255,255,255,0.03);
+      box-shadow:var(--neon-glow);
+    }
+    .countries{
+      display:flex;flex-wrap:wrap;gap:10px;
+    }
+    .country-btn{
+      background:linear-gradient(180deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border:1px solid rgba(255,255,255,0.03);
+      padding:10px 12px;border-radius:10px;cursor:pointer;
+      display:inline-flex;gap:8px;align-items:center;font-weight:600;color:#eaf6ff;
+      transition:transform .15s ease, box-shadow .15s ease;
+    }
+    .country-btn:hover{transform:translateY(-4px);box-shadow:0 10px 30px rgba(0,242,255,0.04)}
+    .country-flag{font-size:18px}
+    .grades{display:flex;flex-wrap:wrap;gap:8px;margin-top:12px}
+    .grade-btn{padding:8px 10px;border-radius:8px;background:rgba(255,255,255,0.02);cursor:pointer;border:1px solid rgba(255,255,255,0.02)}
+    .alt-actions{display:flex;flex-direction:column;gap:8px;margin-top:12px}
+    .alt-btn{padding:10px;border-radius:10px;background:linear-gradient(90deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));cursor:pointer;border:1px solid rgba(255,255,255,0.03)}
+
+    /* Main app */
+    .main{
+      display:grid;
+      grid-template-columns:320px 1fr;
+      gap:16px;
+      align-items:start;
+    }
+    header.app-header{
+      grid-column:1/-1;display:flex;justify-content:space-between;align-items:center;gap:12px;padding:12px;border-radius:10px;background:linear-gradient(90deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));
+      border:1px solid rgba(255,255,255,0.03);
+    }
+    .badges{display:flex;gap:8px;align-items:center}
+    .badge{padding:8px 12px;border-radius:999px;background:linear-gradient(90deg, rgba(255,255,255,0.02), rgba(255,255,255,0.01));font-weight:700}
+    .change-btn{padding:8px 12px;border-radius:8px;background:transparent;border:1px solid rgba(255,255,255,0.06);cursor:pointer}
+
+    /* Sidebar */
+    .sidebar{height:70vh;overflow:auto;padding:12px}
+    .chapter{padding:10px;border-radius:8px;margin-bottom:8px;background:rgba(255,255,255,0.02);cursor:pointer}
+    .chapter.active{outline:2px solid rgba(0,242,255,0.08);box-shadow:0 6px 20px rgba(0,242,255,0.03)}
+
+    /* Chat area */
+    .chat-area{display:flex;flex-direction:column;height:70vh;border-radius:12px;padding:12px;gap:12px;overflow:hidden}
+    .messages{flex:1;overflow:auto;padding:8px;display:flex;flex-direction:column;gap:10px}
+    .msg{max-width:78%;padding:12px;border-radius:12px;line-height:1.5}
+    .msg.user{align-self:flex-end;background:linear-gradient(90deg, rgba(255,255,255,0.03), rgba(255,255,255,0.02));color:#001018}
+    .msg.assistant{align-self:flex-start;background:linear-gradient(90deg,var(--accent-cyan),var(--accent-purple));color:#021018;font-weight:600}
+    .meta{font-size:12px;color:var(--muted);margin-top:6px}
+    .typing{display:inline-block;height:10px;width:60px;background:linear-gradient(90deg, rgba(255,255,255,0.12), rgba(255,255,255,0.06));border-radius:999px;animation:typing 1s infinite}
+    @keyframes typing{0%{transform:scaleX(.6)}50%{transform:scaleX(1)}100%{transform:scaleX(.6)}}
+
+    /* Input */
+    .composer{display:flex;gap:8px;align-items:center}
+    .input{flex:1;display:flex;gap:8px;align-items:center;background:var(--glass);padding:10px;border-radius:12px;border:1px solid rgba(255,255,255,0.02)}
+    .input input{flex:1;background:transparent;border:0;color:inherit;font-size:16px;outline:none;padding:6px}
+    .btn{padding:10px 12px;border-radius:10px;background:linear-gradient(90deg,var(--accent-cyan),var(--accent-purple));border:0;color:#021018;font-weight:700;cursor:pointer}
+    .icon-btn{padding:10px;border-radius:10px;background:transparent;border:1px solid rgba(255,255,255,0.04);cursor:pointer}
+
+    /* Small screens */
+    @media (max-width:900px){
+      .selection{grid-template-columns:1fr}
+      .main{grid-template-columns:1fr}
+      .sidebar{height:40vh}
+      .chat-area{height:50vh}
+    }
+
+    /* Toast */
+    .toast{position:fixed;left:18px;bottom:18px;background:#111;border-radius:10px;padding:12px 16px;border:1px solid rgba(255,255,255,0.03);box-shadow:0 8px 30px rgba(0,0,0,0.6)}
+    .toast.success{border-left:4px solid var(--success)}
+    .toast.error{border-left:4px solid var(--danger)}
+  </style>
+</head>
+<body>
+  <div class="splash" id="splash">
+    <div class="splash-card" role="status" aria-live="polite">
+      <div class="logo">ف</div>
+      <div class="app-title">فهيم</div>
+      <div class="progress" aria-hidden="true"><i id="splashProgress"></i></div>
+      <div style="margin-top:10px;color:var(--muted)">جاري تهيئة المنصة... لحظة واحدة يا بطل</div>
+    </div>
+  </div>
+
+  <div class="app" id="app" style="display:none">
+    <!-- Selection Screen -->
+    <section class="selection" id="selectionScreen">
+      <div class="card">
+        <h3 style="margin:0 0 8px 0">اختر دولتك والصف</h3>
+        <div class="countries" id="countriesList" aria-label="قائمة الدول">
+          <!-- Buttons injected by JS -->
+        </div>
+
+        <div style="margin-top:12px">
+          <div class="grades" id="gradesList" aria-label="قائمة الصفوف"></div>
+        </div>
+
+        <div class="alt-actions">
+          <button class="alt-btn" id="uploadBookBtn">ارفع كتابك</button>
+          <button class="alt-btn" id="generalStudyBtn">دراسة عامة</button>
+        </div>
+      </div>
+
+      <aside class="card" style="height:fit-content">
+        <h4 style="margin:0 0 8px 0">معلومات سريعة</h4>
+        <p style="color:var(--muted);margin:0">الاختيار الافتراضي: <strong id="defaultChoice">البحرين — الصف الثاني الإعدادي</strong></p>
+        <p style="color:var(--muted);margin-top:8px">المعلم: <strong>فهيم</strong> — يتحدث بالعربية فقط</p>
+      </aside>
+    </section>
+
+    <!-- Main Application -->
+    <section class="main" id="mainApp" style="display:none">
+      <header class="app-header">
+        <div class="badges">
+          <div class="badge" id="countryBadge">البحرين 🇧🇭</div>
+          <div class="badge" id="gradeBadge">الصف: ثاني إعدادي</div>
+        </div>
+        <div style="display:flex;gap:8px;align-items:center">
+          <button class="change-btn" id="changeSelectionBtn">تغيير</button>
+          <div style="font-size:13px;color:var(--muted)">الأسئلة: <span id="questionsCount">0</span> • الدروس: <span id="lessonsCount">0</span> • XP: <span id="xpCount">0</span></div>
+        </div>
+      </header>
+
+      <aside class="card sidebar" id="sidebar">
+        <h4 style="margin-top:0">الفصول</h4>
+        <div id="chapters"></div>
+      </aside>
+
+      <main class="card chat-area" style="display:flex;flex-direction:column">
+        <div style="display:flex;justify-content:space-between;align-items:center">
+          <div style="font-weight:800">محادثتك مع فهيم</div>
+          <div style="display:flex;gap:8px">
+            <button class="icon-btn" id="listenLastBtn">🔊 استمع</button>
+            <button class="icon-btn" id="explainMoreBtn">📖 اشرح أكثر</button>
+            <button class="icon-btn" id="exampleBtn">💡 مثال</button>
+          </div>
+        </div>
+
+        <div class="messages" id="messages" aria-live="polite"></div>
+
+        <div class="composer">
+          <div class="input" role="region" aria-label="منطقة الإدخال">
+            <input id="textInput" placeholder="اكتب سؤالك هنا يا بطل..." />
+            <button class="icon-btn" id="voiceBtn" title="تسجيل صوتي">🎤</button>
+          </div>
+          <button class="btn" id="sendBtn">إرسال</button>
+        </div>
+
+        <div style="margin-top:8px;font-size:12px;color:var(--muted)">نظام الصوت: تحويل نص إلى كلام عبر Google TTS؛ التعرف الصوتي عبر متصفحك (ar-SA)</div>
+      </main>
+    </section>
+  </div>
+
+  <!-- Hidden file input for uploads -->
+  <input type="file" id="fileInput" accept=".pdf,.doc,.docx,application/msword,image/*" style="display:none" />
+
+  <!-- Toast container -->
+  <div id="toastContainer" style="position:fixed;left:18px;bottom:18px;z-index:9999"></div>
+
+  <script>
+    /***********************
+     * إعدادات وبيانات أولية
+     ***********************/
+    const DEFAULT_COUNTRY = 'bahrain';
+    const DEFAULT_GRADE = '8m'; // الصف الافتراضي: البحرين الصف الثاني الإعدادي
+    const DEEPSEEK_API_KEY = 'sk-1d6effe2d09e4a38b9272911ddf88025';
+    const DEEPSEEK_ENDPOINT = 'https://api.deepseek.com/v1/chat/completions';
+    const CURRICULUM_FILE = 'all_curriculums.txt';
+    const TRAINING_FILE = 'training.txt';
+
+    const countries = [
+      {code:'bahrain',label:'البحرين',flag:'🇧🇭'},
+      {code:'saudi',label:'السعودية',flag:'🇸🇦'},
+      {code:'kuwait',label:'الكويت',flag:'🇰🇼'},
+      {code:'uae',label:'الإمارات',flag:'🇦🇪'},
+      {code:'qatar',label:'قطر',flag:'🇶🇦'},
+      {code:'jordan',label:'الأردن',flag:'🇯🇴'},
+      {code:'oman',label:'عُمان',flag:'🇴🇲'},
+      {code:'egypt',label:'مصر',flag:'🇪🇬'},
+      {code:'palestine',label:'فلسطين',flag:'🇵🇸'},
+      {code:'morocco',label:'المغرب',flag:'🇲🇦'}
+    ];
+    const grades = [
+      {code:'1p',label:'أول ابتدائي'},
+      {code:'2p',label:'ثاني ابتدائي'},
+      {code:'3p',label:'ثالث ابتدائي'},
+      {code:'4p',label:'رابع ابتدائي'},
+      {code:'5p',label:'خامس ابتدائي'},
+      {code:'6p',label:'سادس ابتدائي'},
+      {code:'7m',label:'أول إعدادي'},
+      {code:'8m',label:'ثاني إعدادي'},
+      {code:'9m',label:'ثالث إعدادي'},
+      {code:'10s',label:'أول ثانوي'},
+      {code:'11s',label:'ثاني ثانوي'},
+      {code:'12s',label:'ثالث ثانوي'}
+    ];
+
+    let selectedCountry = DEFAULT_COUNTRY;
+    let selectedGrade = DEFAULT_GRADE;
+    let trainingText = '';
+    let allCurriculumsText = '';
+    let currentCurriculum = '';
+    let uploadedBookText = '';
+    let questionsAsked = 0;
+    let lessonsCount = 0;
+    let xp = 0;
+    let md = window.markdownit({html:true,linkify:true});
+
+    /***********************
+     * عناصر DOM
+     ***********************/
+    const splash = document.getElementById('splash');
+    const splashProgress = document.getElementById('splashProgress');
+    const app = document.getElementById('app');
+    const selectionScreen = document.getElementById('selectionScreen');
+    const countriesList = document.getElementById('countriesList');
+    const gradesList = document.getElementById('gradesList');
+    const defaultChoice = document.getElementById('defaultChoice');
+    const mainApp = document.getElementById('mainApp');
+    const countryBadge = document.getElementById('countryBadge');
+    const gradeBadge = document.getElementById('gradeBadge');
+    const changeSelectionBtn = document.getElementById('changeSelectionBtn');
+    const sidebar = document.getElementById('sidebar');
+    const chaptersEl = document.getElementById('chapters');
+    const messagesEl = document.getElementById('messages');
+    const textInput = document.getElementById('textInput');
+    const sendBtn = document.getElementById('sendBtn');
+    const voiceBtn = document.getElementById('voiceBtn');
+    const fileInput = document.getElementById('fileInput');
+    const uploadBookBtn = document.getElementById('uploadBookBtn');
+    const generalStudyBtn = document.getElementById('generalStudyBtn');
+    const listenLastBtn = document.getElementById('listenLastBtn');
+    const explainMoreBtn = document.getElementById('explainMoreBtn');
+    const exampleBtn = document.getElementById('exampleBtn');
+    const questionsCountEl = document.getElementById('questionsCount');
+    const lessonsCountEl = document.getElementById('lessonsCount');
+    const xpCountEl = document.getElementById('xpCount');
+    const toastContainer = document.getElementById('toastContainer');
+
+    /***********************
+     * وظائف مساعدة
+     ***********************/
+    function showToast(text, type='success', ms=3500){
+      const t = document.createElement('div');
+      t.className = 'toast ' + (type==='error'?'error':'success');
+      t.textContent = text;
+      toastContainer.appendChild(t);
+      setTimeout(()=>{t.style.opacity='0';t.style.transform='translateY(6px)';}, ms-400);
+      setTimeout(()=>t.remove(), ms);
+    }
+
+    function cleanForTTS(text){
+      // إزالة الرموز والـ markdown والرموز الغريبة، إبقاء العربية والأرقام والمسافات وعلامات الجملة العربية
+      let s = text.replace(/[\u{1F300}-\u{1F6FF}\u{1F900}-\u{1F9FF}\u{2600}-\u{26FF}]/gu,'');
+      s = s.replace(/[*_#`~>]/g,'');
+      // إبقاء الحروف العربية، الإنجليزية، الأرقام، علامات الترقيم العربية والإنجليزية، والمسافات
+      s = s.replace(/[^\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF0-9A-Za-z\u0020\.\,\!\?\؟\،\؛\:]/g,'');
+      s = s.replace(/\s+/g,' ').trim();
+      return s;
+    }
+
+    function splitIntoChunks(text, maxLen=180){
+      text = text.trim();
+      if(!text) return [];
+      // Split at sentence boundaries (.,!,؟) while respecting maxLen
+      const sentences = text.split(/(?<=[\.\!\؟\؟\!])/g);
+      const chunks = [];
+      let current = '';
+      for(let s of sentences){
+        s = s.trim();
+        if(!s) continue;
+        if((current + ' ' + s).trim().length <= maxLen){
+          current = (current + ' ' + s).trim();
+        } else {
+          if(current) chunks.push(current);
+          if(s.length <= maxLen){
+            current = s;
+          } else {
+            // split long sentence
+            for(let i=0;i<s.length;i+=maxLen){
+              chunks.push(s.slice(i,i+maxLen));
+            }
+            current = '';
+          }
+        }
+      }
+      if(current) chunks.push(current);
+      return chunks;
+    }
+
+    async function playTTS(text){
+      // تنظيف النص، تقسيمه، ثم تشغيل كل جزء عبر Google TTS أو fallback
+      const cleaned = cleanForTTS(text);
+      if(!cleaned) return;
+      const chunks = splitIntoChunks(cleaned,180);
+      try{
+        for(let i=0;i<chunks.length;i++){
+          const q = encodeURIComponent(chunks[i]);
+          const url = `https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl=ar&q=${q}`;
+          // محاولة جلب الملف وتشغيله
+          const res = await fetch(url, {method:'GET', mode:'cors'});
+          if(!res.ok) throw new Error('TTS failed');
+          const blob = await res.blob();
+          const audioUrl = URL.createObjectURL(blob);
+          await playAudioUrl(audioUrl);
+          URL.revokeObjectURL(audioUrl);
+          await delay(150);
+        }
+      }catch(err){
+        // Fallback to Web Speech API
+        try{
+          const utter = new SpeechSynthesisUtterance(text);
+          utter.lang = 'ar-SA';
+          utter.rate = 0.95;
+          utter.pitch = 1;
+          window.speechSynthesis.speak(utter);
+          // wait until finished
+          await new Promise((resolve)=>{utter.onend = resolve; utter.onerror = resolve;});
+        }catch(e){
+          showToast('فشل تشغيل الصوت', 'error');
+        }
+      }
+    }
+
+    function playAudioUrl(url){
+      return new Promise((resolve,reject)=>{
+        const a = new Audio();
+        a.src = url;
+        a.onended = ()=>resolve();
+        a.onerror = ()=>reject();
+        a.play().catch(reject);
+      });
+    }
+
+    function delay(ms){return new Promise(r=>setTimeout(r,ms));}
+
+    function addMessage(text, who='assistant', raw=false){
+      const div = document.createElement('div');
+      div.className = 'msg ' + (who==='user'?'user':'assistant');
+      if(raw){
+        div.innerHTML = text;
+      }else{
+        // render markdown for assistant
+        if(who==='assistant'){
+          div.innerHTML = md.render(text);
+        }else{
+          div.textContent = text;
+        }
+      }
+      messagesEl.appendChild(div);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+      return div;
+    }
+
+    function setStats(){
+      questionsCountEl.textContent = questionsAsked;
+      lessonsCountEl.textContent = lessonsCount;
+      xpCountEl.textContent = xp;
+    }
+
+    /***********************
+     * تحميل ملفات التدريب والمنهج
+     ***********************/
+    async function loadTrainingAndCurriculums(){
+      try{
+        const tRes = await fetch(TRAINING_FILE);
+        trainingText = await tRes.text();
+      }catch(e){
+        trainingText = `أنت معلم اسمه فهيم. أنت إنسان حقيقي ولست آلياً.\n...`; // fallback
+      }
+      try{
+        const cRes = await fetch(CURRICULUM_FILE);
+        allCurriculumsText = await cRes.text();
+      }catch(e){
+        allCurriculumsText = '';
+      }
+    }
+
+    function parseCurriculum(country, grade){
+      const marker = `===${country}_${grade}===`;
+      const idx = allCurriculumsText.indexOf(marker);
+      if(idx === -1) return null;
+      const nextIdx = allCurriculumsText.indexOf('===', idx+1);
+      const content = nextIdx === -1 ? allCurriculumsText.slice(idx + marker.length) : allCurriculumsText.slice(idx + marker.length, nextIdx);
+      return content.trim();
+    }
+
+    /***********************
+     * واجهة الاختيار
+     ***********************/
+    function renderSelection(){
+      countriesList.innerHTML = '';
+      for(const c of countries){
+        const btn = document.createElement('button');
+        btn.className = 'country-btn';
+        btn.dataset.code = c.code;
+        btn.innerHTML = `<span class="country-flag">${c.flag}</span><span>${c.label}</span>`;
+        btn.addEventListener('click', ()=>{ selectCountry(c.code); });
+        countriesList.appendChild(btn);
+      }
+
+      gradesList.innerHTML = '';
+      for(const g of grades){
+        const b = document.createElement('button');
+        b.className = 'grade-btn';
+        b.dataset.code = g.code;
+        b.textContent = g.label;
+        b.addEventListener('click', ()=>{ selectGrade(g.code); });
+        gradesList.appendChild(b);
+      }
+
+      defaultChoice.textContent = `${countries.find(c=>c.code===DEFAULT_COUNTRY).label} — ${grades.find(g=>g.code===DEFAULT_GRADE).label}`;
+    }
+
+    function selectCountry(code){
+      selectedCountry = code;
+      // highlight
+      Array.from(countriesList.children).forEach(btn=>btn.style.outline = btn.dataset.code===code ? '2px solid rgba(0,242,255,0.08)' : 'none');
+      updatePreviewBadge();
+    }
+    function selectGrade(code){
+      selectedGrade = code;
+      Array.from(gradesList.children).forEach(btn=>btn.style.outline = btn.dataset.code===code ? '2px solid rgba(112,0,255,0.08)' : 'none');
+      updatePreviewBadge();
+    }
+
+    function updatePreviewBadge(){
+      const c = countries.find(x=>x.code===selectedCountry);
+      const g = grades.find(x=>x.code===selectedGrade);
+      countryBadge.textContent = `${c.label} ${c.flag}`;
+      gradeBadge.textContent = `الصف: ${g.label}`;
+    }
+
+    /***********************
+     * تحميل المنهج وعرض الفصول
+     ***********************/
+    function loadSelectedCurriculum(){
+      currentCurriculum = parseCurriculum(selectedCountry, selectedGrade);
+      if(!currentCurriculum){
+        chaptersEl.innerHTML = `<div style="color:var(--muted)">لم يتم العثور على منهج لهذه الدولة والصف</div>`;
+        lessonsCount = 0;
+        setStats();
+        return;
+      }
+      // استخراج عناوين الفصول: نفترض أن الفصول تبدأ بسطر يحتوي على "-" أو عنوان فرعي
+      const lines = currentCurriculum.split('\n').map(s=>s.trim()).filter(Boolean);
+      const chapters = [];
+      let current = null;
+      for(const ln of lines){
+        if(/^الفصل|^درس|^الوحدة|^الفصل\s*\d+/i.test(ln) || ln.length<60 && ln.endsWith(':')){
+          current = ln;
+          chapters.push(current);
+        } else {
+          // قد يكون سطر محتوى؛ إذا لم يوجد فصول، نجمع كفصل واحد
+        }
+      }
+      if(chapters.length===0){
+        // fallback: تقسيم إلى أقسام حسب العناوين الكبيرة (اللغة العربية:, الرياضيات:, العلوم:, الدراسات الاجتماعية:)
+        const parts = currentCurriculum.split(/اللغة العربية:|الرياضيات:|العلوم:|الدراسات الاجتماعية:/g).map(s=>s.trim()).filter(Boolean);
+        chapters.length = 0;
+        parts.forEach((p,i)=>chapters.push(`قسم ${i+1}`));
+      }
+
+      chaptersEl.innerHTML = '';
+      chapters.forEach((ch,idx)=>{
+        const el = document.createElement('div');
+        el.className = 'chapter';
+        el.textContent = ch;
+        el.addEventListener('click', ()=>{ onSelectChapter(idx, ch); });
+        chaptersEl.appendChild(el);
+      });
+      lessonsCount = chapters.length;
+      setStats();
+    }
+
+    function onSelectChapter(idx, title){
+      // عرض محتوى الفصل في المحادثة كملاحظة
+      addMessage(`**${title}**\n\n${extractChapterContent(title) || 'محتوى الفصل غير متوفر بشكل مفصل.'}`, 'assistant');
+      xp += 5;
+      setStats();
+    }
+
+    function extractChapterContent(title){
+      // محاولة بسيطة للعثور على الفقرة التي تحتوي العنوان
+      const idx = currentCurriculum.indexOf(title);
+      if(idx===-1) return null;
+      const after = currentCurriculum.slice(idx + title.length);
+      const next = after.indexOf('\n\n');
+      return next===-1 ? after.trim().slice(0,800) : after.slice(0,next).trim();
+    }
+
+    /***********************
+     * التكامل مع DeepSeek (محاكاة طلب حقيقي)
+     ***********************/
+    async function askDeepSeek(question){
+      // بناء الـ system prompt
+      const countryLabel = countries.find(c=>c.code===selectedCountry).label;
+      const gradeLabel = grades.find(g=>g.code===selectedGrade).label;
+      const systemPrompt = `${trainingText}\n\nمعلومات السياق:\n- الدولة: ${countryLabel}\n- الصف: ${gradeLabel}\n- المنهج:\n${currentCurriculum ? currentCurriculum.slice(0,2000) : 'لا يوجد منهج'}\n- محتوى الكتاب المرفوع:\n${uploadedBookText ? uploadedBookText.slice(0,2000) : 'لا يوجد'}`;
+
+      // رسالة المستخدم
+      const payload = {
+        model: 'deepseek-chat',
+        messages: [
+          {role:'system', content: systemPrompt},
+          {role:'user', content: question}
+        ],
+        max_tokens: 1200,
+        temperature: 0.2
+      };
+
+      try{
+        const res = await fetch(DEEPSEEK_ENDPOINT, {
+          method:'POST',
+          headers:{
+            'Content-Type':'application/json',
+            'Authorization': `Bearer ${DEEPSEEK_API_KEY}`
+          },
+          body: JSON.stringify(payload)
+        });
+        if(!res.ok){
+          const txt = await res.text();
+          throw new Error('خطأ من الخادم: ' + txt.slice(0,200));
+        }
+        const data = await res.json();
+        // نتوقع أن الرد في data.choices[0].message.content
+        const content = (data.choices && data.choices[0] && data.choices[0].message && data.choices[0].message.content) ? data.choices[0].message.content : (data.response || 'عذراً، لم أتلقَ ردًا واضحًا.');
+        return content;
+      }catch(err){
+        console.error(err);
+        // رد احتياطي ودود
+        return `والله يا بطل هذه المعلومة جديدة علي. دعني أبحث عنها وأعود لك. (حدث خطأ في الاتصال بالخدمة الخارجية)`;
+      }
+    }
+
+    /***********************
+     * معالجة الملفات (PDF, Word, Image)
+     ***********************/
+    uploadBookBtn.addEventListener('click', ()=>fileInput.click());
+    fileInput.addEventListener('change', async (e)=>{
+      const file = e.target.files[0];
+      if(!file) return;
+      showToast('جاري معالجة الملف...', 'success', 4000);
+      try{
+        if(file.type === 'application/pdf' || file.name.endsWith('.pdf')){
+          uploadedBookText = await extractTextFromPDF(file);
+        } else if(file.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' || file.name.endsWith('.docx') || file.name.endsWith('.doc')){
+          uploadedBookText = await extractTextFromWord(file);
+        } else if(file.type.startsWith('image/') || /\.(png|jpe?g|bmp|tiff)$/i.test(file.name)){
+          uploadedBookText = await extractTextFromImage(file);
+        } else {
+          showToast('نوع ملف غير مدعوم', 'error');
+          return;
+        }
+        showToast('تم استخراج نص الكتاب وإضافته إلى السياق', 'success');
+      }catch(err){
+        console.error(err);
+        showToast('فشل معالجة الملف', 'error');
+      }
+    });
+
+    async function extractTextFromPDF(file){
+      const arrayBuffer = await file.arrayBuffer();
+      const loadingTask = pdfjsLib.getDocument({data:arrayBuffer});
+      const pdf = await loadingTask.promise;
+      const maxPages = Math.min(pdf.numPages, 20);
+      let fullText = '';
+      for(let i=1;i<=maxPages;i++){
+        const page = await pdf.getPage(i);
+        const txt = await page.getTextContent();
+        const pageText = txt.items.map(it=>it.str).join(' ');
+        fullText += `\n\nصفحة ${i}:\n` + pageText;
+      }
+      return fullText;
+    }
+
+    async function extractTextFromWord(file){
+      const arrayBuffer = await file.arrayBuffer();
+      const result = await mammoth.extractRawText({arrayBuffer});
+      return result.value;
+    }
+
+    async function extractTextFromImage(file){
+      const worker = Tesseract.createWorker({
+        logger: m => {
+          // يمكن عرض تقدم المعالجة هنا
+        }
+      });
+      await worker.load();
+      await worker.loadLanguage('ara+eng');
+      await worker.initialize('ara+eng');
+      const { data: { text } } = await worker.recognize(file);
+      await worker.terminate();
+      return text;
+    }
+
+    /***********************
+     * المحادثة وإرسال الأسئلة
+     ***********************/
+    sendBtn.addEventListener('click', onSend);
+    textInput.addEventListener('keydown', (e)=>{ if(e.key==='Enter' && !e.shiftKey){ e.preventDefault(); onSend(); } });
+
+    async function onSend(){
+      const q = textInput.value.trim();
+      if(!q) return;
+      addMessage(q, 'user');
+      textInput.value = '';
+      questionsAsked++;
+      setStats();
+
+      // مؤشر كتابة
+      const typingEl = document.createElement('div');
+      typingEl.className = 'msg assistant';
+      typingEl.innerHTML = '<div class="typing"></div>';
+      messagesEl.appendChild(typingEl);
+      messagesEl.scrollTop = messagesEl.scrollHeight;
+
+      // استدعاء DeepSeek
+      const response = await askDeepSeek(q);
+
+      // إزالة مؤشر الكتابة
+      typingEl.remove();
+
+      // إضافة الرد
+      addMessage(response, 'assistant', false);
+
+      // تحديث XP
+      xp += 10;
+      setStats();
+    }
+
+    /***********************
+     * أزرار مساعدة
+     ***********************/
+    changeSelectionBtn.addEventListener('click', ()=>{
+      mainApp.style.display = 'none';
+      selectionScreen.style.display = 'grid';
+    });
+
+    generalStudyBtn.addEventListener('click', ()=>{
+      uploadedBookText = '';
+      addMessage('حسناً يا بطل، سنبدأ دراسة عامة. اسألني أي شيء تريد أن تتعلمه الآن.', 'assistant');
+    });
+
+    listenLastBtn.addEventListener('click', async ()=>{
+      // تشغيل آخر رد للمساعد
+      const msgs = Array.from(messagesEl.querySelectorAll('.msg.assistant'));
+      if(msgs.length===0){ showToast('لا يوجد رد للاستماع إليه', 'error'); return; }
+      const last = msgs[msgs.length-1].innerText || msgs[msgs.length-1].textContent;
+      await playTTS(last);
+    });
+
+    explainMoreBtn.addEventListener('click', async ()=>{
+      // اطلب من فهيم أن يشرح أكثر عن آخر موضوع
+      const msgs = Array.from(messagesEl.querySelectorAll('.msg.assistant'));
+      if(msgs.length===0){ showToast('لا يوجد شيء لشرحه', 'error'); return; }
+      const last = msgs[msgs.length-1].innerText || msgs[msgs.length-1].textContent;
+      textInput.value = `اشرح أكثر عن: ${last.slice(0,120)}`;
+      onSend();
+    });
+
+    exampleBtn.addEventListener('click', ()=>{
+      textInput.value = 'أعطني مثالاً عملياً مبسطاً يشرح الفكرة';
+      onSend();
+    });
+
+    /***********************
+     * التعرف الصوتي (Speech-to-Text)
+     ***********************/
+    let recognition = null;
+    let isRecording = false;
+    voiceBtn.addEventListener('click', ()=>{
+      if(isRecording){ stopRecording(); return; }
+      startRecording();
+    });
+
+    function startRecording(){
+      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+      if(!SpeechRecognition){
+        showToast('التعرف الصوتي غير مدعوم في متصفحك', 'error');
+        return;
+      }
+      recognition = new SpeechRecognition();
+      recognition.lang = 'ar-SA';
+      recognition.interimResults = false;
+      recognition.maxAlternatives = 1;
+      recognition.onstart = ()=>{ isRecording = true; voiceBtn.textContent = '⏺️ تسجيل...'; voiceBtn.style.borderColor = 'var(--danger)'; };
+      recognition.onerror = (e)=>{ console.error(e); showToast('حدث خطأ أثناء التسجيل', 'error'); stopRecording(); };
+      recognition.onend = ()=>{ stopRecording(); };
+      recognition.onresult = (e)=>{
+        const transcript = Array.from(e.results).map(r=>r[0].transcript).join(' ');
+        textInput.value = transcript;
+        onSend();
+      };
+      recognition.start();
+    }
+
+    function stopRecording(){
+      if(recognition) recognition.stop();
+      isRecording = false;
+      voiceBtn.textContent = '🎤';
+      voiceBtn.style.borderColor = '';
+    }
+
+    /***********************
+     * بدء التطبيق
+     ***********************/
+    async function init(){
+      // محاكاة تقدم التحميل
+      let p = 0;
+      const int = setInterval(()=>{ p = Math.min(100, p + Math.floor(Math.random()*20)); splashProgress.style.width = p + '%'; if(p>=100){ clearInterval(int); hideSplash(); } }, 400);
+
+      await loadTrainingAndCurriculums();
+      renderSelection();
+      selectCountry(DEFAULT_COUNTRY);
+      selectGrade(DEFAULT_GRADE);
+    }
+
+    function hideSplash(){
+      splash.classList.add('hidden');
+      setTimeout(()=>{ splash.style.display='none'; app.style.display='block'; selectionScreen.style.display='grid'; }, 700);
+    }
+
+    // عند اختيار المستخدم تأكيد والانتقال للتطبيق الرئيسي
+    countriesList.addEventListener('click', (e)=>{
+      const btn = e.target.closest('.country-btn');
+      if(!btn) return;
+      // بعد اختيار الدولة، ننتظر اختيار الصف ثم نضغط زر تغيير
+    });
+
+    // زر افتراضي للانتقال بعد اختيار
+    document.addEventListener('click', (e)=>{
+      if(e.target && e.target.matches('.grade-btn')){
+        // بعد اختيار الصف، ننتقل
+        setTimeout(()=>{ openMainApp(); }, 250);
+      }
+    });
+
+    function openMainApp(){
+      selectionScreen.style.display = 'none';
+      mainApp.style.display = 'grid';
+      updatePreviewBadge();
+      loadSelectedCurriculum();
+      // رسالة ترحيب من فهيم
+      const welcome = `أهلاً بك يا بطل، كيف حالك اليوم؟ أنا فهيم، معلمك الافتراضي. اختر درساً من الشريط الجانبي أو اكتب سؤالك الآن. هل تريد أن نبدأ؟`;
+      addMessage(welcome, 'assistant');
+    }
+
+    // تحميل الملفين محلياً عند فتح التطبيق
+    window.addEventListener('load', async ()=>{
+      await init();
+    });
+
+    /***********************
+     * تحميل المنهج الافتراضي عند بدء التشغيل
+     ***********************/
+    // عند تغيير الدولة/الصف من الواجهة الرئيسية
+    // (already handled via selectCountry/selectGrade and openMainApp)
+
+    /***********************
+     * عند فتح الصفحة: تحميل المنهج الافتراضي
+     ***********************/
+    // تم التعامل معه في init()
+
+    /***********************
+     * مساعدة للمطور: عرض رسالة عند عدم وجود منهج
+     ***********************/
+    // عند عدم وجود منهج، يتم عرض رسالة ودية في الشريط الجانبي
+
+  </script>
+</body>
+</html>

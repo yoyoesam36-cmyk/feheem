@@ -1,0 +1,166 @@
+# METADATA
+Project: Fahim Training Corpus
+Version: 3.0.0
+Author: Yahya
+Date: 2026-04-22
+Language: Arabic (Gulf dialect + MSA) ; English (for cross-reference)
+Purpose: Comprehensive multimodal corpus for curriculum analysis, book extraction, activity generation, assessment calibration, and NLU/NLP model training.
+Encoding: UTF-8
+DateFormat: YYYY-MM-DD
+RecordSeparator: ===
+FieldDelimiter: |||
+
+# SCOPE
+Coverage: K-12 curricula; vocational tracks; introductory university modules; teacher guides; lab activities; assessment items; pedagogical notes.
+Modalities: text; structured metadata; optional links to multimedia (audio/video) referenced as URIs; images referenced by id (not embedded).
+UseCases: information extraction; curriculum mapping; question generation; automated lesson planning; difficulty calibration; recommendation systems.
+
+# GLOBAL SCHEMA (FIELDS ORDER)
+FieldsOrder: id; curriculum_code; curriculum_name; language; grade; subject; topic; subtopic; learning_outcomes; competencies; books; book_metadata; examples; example_solutions; assessment_items; rubrics; difficulty; prerequisites; pedagogical_notes; resources; tags; embeddings_meta; provenance; last_updated
+
+# FIELD DEFINITIONS (DETAILED)
+- **id**: unique identifier (CURR####)
+- **curriculum_code**: short code (e.g., MATH-G7, BIO-G11)
+- **curriculum_name**: human-readable name (Arabic/English)
+- **language**: primary language of the record (e.g., ar-Gulf, ar-MSA, en-US)
+- **grade**: numeric or textual (e.g., 7, Grade 7, Year 10)
+- **subject**: subject area (math, physics, chemistry, arabic, english, cs, life-skills)
+- **topic**: high-level topic (e.g., Algebra, Kinematics)
+- **subtopic**: focused topic (e.g., Linear equations, Projectile motion)
+- **learning_outcomes**: array of concise outcome statements
+- **competencies**: mapped to competency framework (e.g., critical-thinking;procedural-fluency)
+- **books**: semicolon-separated list of titles
+- **book_metadata**: JSON-like inline: [{"title":"...","author":"...","publisher":"...","year":2020,"isbn":"...","role":"core|supplement|teacher"}]
+- **examples**: list of example prompts/problems (input)
+- **example_solutions**: list of step-by-step solutions aligned by index
+- **assessment_items**: list of items with type (MCQ, short-answer, long-answer, practical)
+- **rubrics**: scoring rubric per assessment item (JSON-like)
+- **difficulty**: Easy; Medium; Hard; Expert; numeric_score (0-100)
+- **prerequisites**: list of prerequisite topics or skills
+- **pedagogical_notes**: teacher tips, scaffolding, differentiation strategies
+- **resources**: links or references to multimedia or worksheets (URIs or descriptors)
+- **tags**: semicolon-separated tags (no spaces around semicolons)
+- **embeddings_meta**: {"vector_id":"...", "model":"embedding-model-name", "dim":768}
+- **provenance**: {"source":"textbook|teacher_guide|ministry|user","confidence":0.0-1.0,"extracted_on":"YYYY-MM-DD"}
+- **last_updated**: YYYY-MM-DD
+
+# NORMALIZATION & CLEANING RULES
+- **Unicode normalization**: NFC
+- **Arabic normalization**: map أإآ -> ا ; ى -> ي ; ة -> ه (configurable)
+- **Remove diacritics**: optional flag per dataset
+- **Whitespace**: collapse multiple spaces; trim leading/trailing
+- **Punctuation**: normalize Arabic punctuation to standard set
+- **Control chars**: remove non-printable characters
+- **Book parsing regex**: `^(.+?)\s*-\s*(.+?)\s*-\s*(\d{4}|unknown)$`
+- **Validate dates**: `^\d{4}-\d{2}-\d{2}$`
+- **Language tags**: use IETF BCP 47 (e.g., ar-SA, ar-AE, en-GB)
+
+# ONTOLOGY & VOCABULARY
+- **Subjects ontology**: math;physics;chemistry;biology;arabic;english;history;geography;cs;art;music;life-skills;vocational
+- **Competency ontology**: conceptual-understanding;procedural-fluency;problem-solving;communication;collaboration;digital-literacy
+- **Assessment types**: formative;summative;diagnostic;benchmark
+- **Difficulty mapping**: Easy=1; Medium=2; Hard=3; Expert=4
+
+# DATA AUGMENTATION (ADVANCED)
+- **Paraphrase ensembles**: generate 5 paraphrases per learning_outcome using diverse models; keep top-3 by semantic similarity threshold >= 0.85.
+- **Back-translation**: en <-> ar and ar <-> fr for diversity; keep variants with BLEU >= baseline.
+- **Synthetic problem generation**: parameterized templates per topic (e.g., algebra linear equation generator with variable ranges).
+- **Distractor generation for MCQs**: semantic-aware distractors using embedding distance and curricular constraints.
+- **Noise simulation**: inject OCR-like errors, dialectal variants, and common typos at controlled rates.
+- **Curriculum scaffolding augmentation**: auto-generate prerequisite chains and microlearning steps.
+
+# ANNOTATION & LABELING WORKFLOW
+1. **Auto-extract** fields using NER + pattern matching.
+2. **Human-in-the-loop**: annotators validate and correct auto-extracted fields.
+3. **Consensus**: at least 2 annotators agree or third adjudicator resolves.
+4. **Quality checks**: schema compliance, tag consistency, book metadata completeness.
+5. **Inter-annotator agreement**: compute Cohen's Kappa per batch; target >= 0.75.
+
+# EVALUATION METRICS (DETAILED)
+- **Precision/Recall/F1** for book extraction and author extraction.
+- **Schema Compliance Rate**: % records passing validation.
+- **Example Solvability Rate**: % examples with correct model solution.
+- **Difficulty Calibration Error**: mean absolute error vs human labels.
+- **Coverage Score**: % of target curriculum topics represented.
+- **Robustness Score**: performance under noise injection scenarios.
+
+# PRIVACY, LICENSING, AND GOVERNANCE
+- **Data licensing**: tag each record with license field in provenance when applicable.
+- **PII policy**: redact or hash any personal identifiers; never store student names or IDs.
+- **Attribution**: preserve source attribution in provenance.
+- **Retention**: maintain changelog and version history; do not delete raw sources without audit trail.
+- **Access control**: role-based access for annotators, reviewers, and admins.
+
+# PIPELINE & TOOLS (IMPLEMENTATION NOTES)
+- **Storage**: canonical JSONL for records; backup snapshots per version.
+- **Embeddings**: compute embeddings for `topic` + `examples` using chosen model; store vector_id and metadata.
+- **Search index**: build vector index (FAISS/Annoy) for semantic retrieval.
+- **Export**: provide JSONL, CSV (books as JSON-encoded string), and SQL import scripts.
+- **Error logging**: write parsing/validation errors to `errors.log` with record id and error code.
+
+# SAMPLE RECORDS (EXPANDED ACROSS DOMAINS)
+id|||CURR1001|||MATH-G7|||ar-Gulf|||7|||Mathematics|||Algebra|||["فهم المتغيرات"; "حل معادلات خطية بسيطة"; "تمثيل معادلات على خط الأعداد"]|||["conceptual-understanding"; "procedural-fluency"]|||الجبر للصف السابع - دار النشر أ - 2020; مسائل محلولة في الجبر - تأليف ب - 2018; دليل المعلم في الجبر - دار النشر ز - 2019|||[{"title":"الجبر للصف السابع","author":"مؤلف أ","publisher":"دار أ","year":2020,"isbn":"978-...","role":"core"}]|||مثال: حل 2x+5=13; مثال: تبسيط 3(a+2)-a|||حل: 2x+5=13 => 2x=8 => x=4; حل: 3(a+2)-a = 3a+6-a = 2a+6 => تبسيط|||{"items":[{"id":"I1","type":"short-answer","prompt":"حل 2x+5=13","max_score":2}]}|||{"I1":{"criteria":["خطوات صحيحة=1","النتيجة الصحيحة=1"]}}|||Medium|||["Basic arithmetic"]|||ملاحظات: ابدأ بالأنشطة الشفوية ثم تمارين فردية؛ وفر أمثلة مرئية|||["worksheet_algebra_g7.pdf"]|||math;algebra;grade7|||{"vector_id":"v123","model":"embed-768","dim":768}|||{"source":"textbook","confidence":0.95,"extracted_on":"2026-04-22"}|||2026-04-22
+===
+id|||CURR2001|||PHYS-G10|||ar-MSA|||10|||Physics|||Mechanics|||["تطبيق قوانين نيوتن"; "حل مسائل الحركة تحت تأثير قوى ثابتة"; "تحليل أنظمة قوى"]|||["problem-solving"; "conceptual-understanding"]|||الفيزياء العامة للمرحلة الثانوية - دار النشر ج - 2021; مجموعات مسائل في الميكانيكا - تأليف د - 2017|||[{"title":"الفيزياء العامة","author":"مؤلف ج","publisher":"دار ج","year":2021,"isbn":"978-...","role":"core"}]|||مثال: جسم كتلة 4kg تؤثر عليه قوة 20N؛ مثال: تحليل قوى على مستوى مائل|||حل: a = F/m = 20/4 = 5 m/s^2; حل: ارسم القوى: الوزن، القوة العمودية، قوة الاحتكاك => حل المعادلات|||{"items":[{"id":"I2","type":"problem-solving","prompt":"احسب تسارع الجسم","max_score":5}]}|||{"I2":{"criteria":["صياغة المعادلات=2","حساب صحيح=2","وحدة صحيحة=1"]}}|||Hard|||["Algebra basics"; "Vectors"]|||ملاحظات: استخدم محاكاة رقمية لتوضيح الحركة؛ أضف مختبر عملي بسيط|||["simulation_link_id:sim_mech_01"]|||physics;mechanics;grade10|||{"vector_id":"v456","model":"embed-768","dim":768}|||{"source":"teacher_guide","confidence":0.88,"extracted_on":"2026-04-22"}|||2026-04-22
+===
+id|||CURR3001|||CS-G11|||en-US|||11|||Computer Science|||Intro to Programming|||["Write simple programs"; "Understand variables and control flow"; "Debug basic errors"]|||["procedural-fluency"; "digital-literacy"]|||Introduction to Programming - Publisher X - 2022; Python Basics - Author Y - 2020|||[{"title":"Introduction to Programming","author":"Author X","publisher":"Publisher X","year":2022,"isbn":"978-...","role":"core"}]|||Example: Write a function to compute factorial(n); Example: Debug given snippet|||Solution: def factorial(n): if n<=1: return 1 else: return n*factorial(n-1); Explanation: recursion base case and recursive step|||{"items":[{"id":"I3","type":"coding","prompt":"Implement factorial","max_score":10}]}|||{"I3":{"criteria":["correctness=6","efficiency=2","style=2"]}}|||Medium|||["Basic math"]|||Notes: Provide starter code and unit tests; use online judge for auto-grading|||["repo:cs-exercises/factorial"]|||cs;programming;grade11|||{"vector_id":"v789","model":"embed-768","dim":768}|||{"source":"open_edu","confidence":0.9,"extracted_on":"2026-04-22"}|||2026-04-22
+
+# PROMPT TEMPLATES (FOR MODEL-DRIVEN TASKS)
+- **Extract books**: "Extract book titles, authors, publishers, and years from the following record. Return JSON array of objects with keys title, author, publisher, year, role."
+- **Generate MCQs**: "Given the learning outcome: {outcome}, generate 4 MCQs with one correct answer and 3 distractors, include difficulty and rationale."
+- **Scaffold lesson**: "Create a 45-minute lesson plan for {topic} for grade {grade} including objectives, warm-up, main activity, assessment, and differentiation."
+
+# JSONL EXPORT EXAMPLE
+{"id":"CURR1001","curriculum_code":"MATH-G7","curriculum_name":"Mathematics","language":"ar-Gulf","grade":"7","subject":"math","topic":"Algebra","subtopic":"Linear equations","learning_outcomes":["فهم المتغيرات","حل معادلات خطية بسيطة"],"competencies":["conceptual-understanding","procedural-fluency"],"books":["الجبر للصف السابع - دار النشر أ - 2020","مسائل محلولة في الجبر - تأليف ب - 2018"],"book_metadata":[{"title":"الجبر للصف السابع","author":"مؤلف أ","publisher":"دار أ","year":2020,"isbn":"978-...","role":"core"}],"examples":["حل 2x+5=13"],"example_solutions":["2x+5=13 => 2x=8 => x=4"],"assessment_items":[{"id":"I1","type":"short-answer","prompt":"حل 2x+5=13","max_score":2}],"rubrics":{"I1":["خطوات صحيحة=1","النتيجة الصحيحة=1"]},"difficulty":"Medium","prerequisites":["Basic arithmetic"],"pedagogical_notes":"ابدأ بالأنشطة الشفوية ثم تمارين فردية","resources":["worksheet_algebra_g7.pdf"],"tags":"math;algebra;grade7","embeddings_meta":{"vector_id":"v123","model":"embed-768","dim":768},"provenance":{"source":"textbook","confidence":0.95,"extracted_on":"2026-04-22"},"last_updated":"2026-04-22"}
+
+# SAMPLE PYTHON CONVERTER (PARSE training.txt -> JSONL)
+# Save as convert_training_to_jsonl.py and run with Python 3.9+
+import json, re
+RECORD_SEP = r"^===$"
+FIELD_DELIM = "|||"
+def parse_record(block):
+    fields = block.strip().split(FIELD_DELIM)
+    # map to schema (FieldsOrder)
+    keys = ["id","curriculum_code","curriculum_name","language","grade","subject","topic","subtopic","learning_outcomes","competencies","books","book_metadata","examples","example_solutions","assessment_items","rubrics","difficulty","prerequisites","pedagogical_notes","resources","tags","embeddings_meta","provenance","last_updated"]
+    obj = {}
+    for i,k in enumerate(keys):
+        if i < len(fields):
+            obj[k] = fields[i].strip()
+        else:
+            obj[k] = None
+    # post-process lists
+    if obj.get("learning_outcomes"):
+        obj["learning_outcomes"] = [s.strip() for s in re.split(r";|\n", obj["learning_outcomes"]) if s.strip()]
+    if obj.get("books"):
+        obj["books"] = [s.strip() for s in obj["books"].split(";") if s.strip()]
+    return obj
+
+def convert(input_path, output_path):
+    with open(input_path, "r", encoding="utf-8") as f:
+        text = f.read()
+    blocks = re.split(r"\n===+\n", text)
+    records = []
+    for b in blocks:
+        if b.strip():
+            try:
+                rec = parse_record(b)
+                records.append(rec)
+            except Exception as e:
+                print("Parse error:", e)
+    with open(output_path, "w", encoding="utf-8") as out:
+        for r in records:
+            out.write(json.dumps(r, ensure_ascii=False) + "\n")
+
+# USAGE: python convert_training_to_jsonl.py
+
+# VERSIONING & CHANGELOG
+v3.0.0: Expanded schema, multilingual support, ontology, advanced augmentation, governance, Python converter sample, broader sample records across domains.
+
+# FINAL NOTES
+- Always keep a copy of raw source files.
+- When adding new records, increment Version and update CHANGELOG.
+- For production pipelines, separate raw ingestion, cleaned canonical store, and model-ready exports.
+- If you want, I can now:
+  - produce a JSONL export of the current records,
+  - generate a CSV mapping for a specific subject,
+  - or tailor the schema to a target model (e.g., fine-tuning format).
